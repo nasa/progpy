@@ -67,8 +67,11 @@ def calc_metrics(
         # Set values specific to distribution
         for key in keys:
             result[key]["mean"] = data.mean[key]
-            result[key]["median"] = data.median[key]
-            result[key]["percentiles"]["50"] = data.median[key]
+            if not isinstance(data, UnweightedSamples):
+                # UnweightedSamples.median is a representative sample, not the
+                # per key median, so keep the values calculated from samples
+                result[key]["median"] = data.median[key]
+                result[key]["percentiles"]["50"] = data.median[key]
 
         return result
     elif isinstance(data, Iterable):
