@@ -292,6 +292,15 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(p_success["b"], 0.5)
         self.assertAlmostEqual(p_success["c"], 0)
 
+    def test_toe_metrics_u_samples_skewed(self):
+        # One late sample should not move the median or 50th percentile
+        values = [10, 11, 12, 13, 14, 15, 16, 1000]
+        u_samples = UnweightedSamples([{"a": v} for v in values])
+        metrics = calc_metrics(u_samples)
+        self.assertEqual(metrics["a"]["median"], 14)
+        self.assertEqual(metrics["a"]["percentiles"]["50"], 14)
+        self.assertAlmostEqual(metrics["a"]["mean"], 136.375)
+
     def test_toe_metrics_ground_truth(self):
         # Wrong type
         with self.assertRaises(TypeError):
