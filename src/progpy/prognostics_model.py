@@ -7,7 +7,7 @@ from copy import deepcopy
 from importlib import import_module
 import itertools
 import json
-from numbers import Number
+from numbers import Number, Real
 import numpy as np
 from typing import List, Mapping  # Still needed until v3.9
 from warnings import warn
@@ -1443,6 +1443,8 @@ class PrognosticsModel(ABC):
         Keyword Args:
             keys (list[str] or list[tuple[str]]):
                 Parameter keys to optimize. Use tuple for nested parameters. For example, key ('x0', 'a') corresponds to m.parameters['x0']['a'].
+                Explicitly selected parameters may be nonempty lists of real numbers.
+                Each element is fit independently and written back to the model as part of the list.
             times (list[float]):
                 Array of times for each sample
             inputs (list[InputContainer]):
@@ -1457,6 +1459,7 @@ class PrognosticsModel(ABC):
                 Method to use in calculating error. See calc_error for options
             bounds (tuple or dict, optional):
                 Bounds for optimization in format ((lower1, upper1), (lower2, upper2), ...) or {key1: (lower1, upper1), key2: (lower2, upper2), ...}
+                For a list-valued parameter, its bounds pair applies to each element.
             options (dict, optional):
                 Options passed to optimizer. see scipy.optimize.minimize for options
             runs (list[tuple], depreciated):
@@ -1464,6 +1467,7 @@ class PrognosticsModel(ABC):
 
         Returns:
             OptimizeResult: Scipy minimize Optimization Result from estimating parameters. See scipy's scipy.optimize.OptimizeResult documentation for details.
+                The result's x vector includes list elements in their original order.
 
         See: examples.param_est
         """
@@ -1586,6 +1590,37 @@ class PrognosticsModel(ABC):
             # Convert here so it isn't done every call of calc_error
             kwargs["x0"] = [self.StateContainer(x_i) for x_i in kwargs["x0"]]
 
+        params = []
+        parameter_slices = []
+        optimizer_bounds = []
+        for key, bound in zip(keys, config["bounds"]):
+            path = tuple(key) if isinstance(key, (tuple, list)) else (key,)
+            value = self.parameters
+            for part in path:
+                value = value[part]
+
+            is_list = isinstance(value, list)
+            if is_list and (
+                not value or not all(isinstance(item, Real) for item in value)
+            ):
+                raise ValueError(
+                    f"Parameter {key!r} must be a nonempty list of real numbers"
+                )
+            values = value if is_list else [value]
+            start = len(params)
+            params.extend(values)
+            parameter_slices.append((path, slice(start, len(params)), is_list))
+            optimizer_bounds.extend([bound] * len(values))
+
+        def set_parameters(values):
+            for path, value_slice, is_list in parameter_slices:
+                parent = self.parameters
+                for part in path[:-1]:
+                    parent = parent[part]
+                parent[path[-1]] = (
+                    list(values[value_slice]) if is_list else values[value_slice.start]
+                )
+
         # Set noise to 0
         m_noise, self.parameters["measurement_noise"] = (
             self.parameters["measurement_noise"],
@@ -1613,14 +1648,7 @@ class PrognosticsModel(ABC):
                 runs[i] = (times, inputs, outputs)
 
         def optimization_fcn(params):
-            for key, param in zip(keys, params):
-                if isinstance(key, (tuple, list)):
-                    tmp = self.parameters
-                    for key_element in key[:-1]:
-                        tmp = tmp[key_element]
-                    tmp[key[-1]] = param
-                else:
-                    self.parameters[key] = param
+            set_parameters(params)
             err = 0
             for run in runs:
                 try:
@@ -1632,21 +1660,11 @@ class PrognosticsModel(ABC):
                     # If it doesn't work (i.e., throws an error), don't use it
             return err
 
-        params = []
-        for key in keys:
-            if isinstance(key, (tuple, list)):
-                tmp = self.parameters
-                for key_element in key[:-1]:
-                    tmp = tmp[key_element]
-                params.append(tmp[key[-1]])
-            else:
-                params.append(self.parameters[key])
-
         res = minimize(
             optimization_fcn,
             params,
             method=method,
-            bounds=config["bounds"],
+            bounds=optimizer_bounds,
             options=config["options"],
             tol=config["tol"],
         )
@@ -1654,14 +1672,7 @@ class PrognosticsModel(ABC):
         if not res.success:
             warn(f"Parameter Estimation did not converge: {res.message}")
 
-        for x, key in zip(res.x, keys):
-            if isinstance(key, (tuple, list)):
-                tmp = self.parameters
-                for key_element in key[:-1]:
-                    tmp = tmp[key_element]
-                tmp[key[-1]] = x
-            else:
-                self.parameters[key] = x
+        set_parameters(res.x)
 
         # Reset noise
         self.parameters["measurement_noise"] = m_noise

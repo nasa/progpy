@@ -4,6 +4,12 @@ Release Notes
 .. ..  contents:: 
 ..     :backlinks: top
 
+Unreleased
+----------
+
+* Parameter estimation supports explicitly selected lists of real-valued coefficients.
+  A bounds pair for a list parameter applies to each of its elements.
+
 Updates in v1.8.0
 ----------------------
 

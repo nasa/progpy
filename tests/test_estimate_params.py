@@ -117,6 +117,55 @@ class TestEstimateParams(unittest.TestCase):
         self.assertAlmostEqual(m["x0"]["x0"], 1, delta=1e-4)
         self.assertAlmostEqual(m["a"], 2, delta=1e-4)
 
+    def test_estimate_list_and_scalar_parameters(self):
+        class OffsetModel(OneInputTwoOutputsOneEvent):
+            def output(self, x):
+                left, right = self.parameters["offsets"]
+                return self.OutputContainer(
+                    {"x0+b": x["x0"] + left, "x0+c": x["x0"] + right}
+                )
+
+        times = [0, 1, 2]
+        inputs = [{"u0": 1}] * 3
+        outputs = [
+            {"x0+b": 2, "x0+c": 4},
+            {"x0+b": 5, "x0+c": 7},
+            {"x0+b": 8, "x0+c": 10},
+        ]
+        for bounds in (
+            {},
+            {"bounds": ((0, 5), (1, 4))},
+            {"bounds": {"offsets": (0, 5), "a": (1, 4)}},
+        ):
+            with self.subTest(**bounds):
+                model = OffsetModel(offsets=[0.5, 1.0])
+                result = model.estimate_params(
+                    times=times,
+                    inputs=inputs,
+                    outputs=outputs,
+                    keys=["offsets", "a"],
+                    method="L-BFGS-B",
+                    **bounds,
+                )
+                self.assertTrue(result.success)
+                self.assertIsInstance(model.parameters["offsets"], list)
+                np.testing.assert_allclose(model.parameters["offsets"], [2, 4], atol=1e-4)
+                self.assertAlmostEqual(model.parameters["a"], 3, delta=1e-4)
+
+    def test_rejects_invalid_list_parameters(self):
+        for offsets in ([], [1.0, "invalid"], [[1.0]]):
+            with self.subTest(offsets=offsets):
+                model = OneInputTwoOutputsOneEvent(offsets=offsets)
+                with self.assertRaisesRegex(
+                    ValueError, "Parameter 'offsets' must be a nonempty list of real numbers"
+                ):
+                    model.estimate_params(
+                        keys=["offsets"],
+                        times=[0],
+                        inputs=[{"u0": 1}],
+                        outputs=[{"x0+b": 1, "x0+c": 1}],
+                    )
+
     def test_estimate_params(self):
         """
         General estimate_params testing
