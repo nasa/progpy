@@ -292,6 +292,23 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(p_success["b"], 0.5)
         self.assertAlmostEqual(p_success["c"], 0)
 
+    def test_toe_metrics_u_samples_skewed_median(self):
+        # Regression test for the median / 50th-percentile of UnweightedSamples.
+        # `UnweightedSamples.median` is the geometric median (medoid), not the
+        # per-key statistical median, so it must not overwrite the sorted-sample
+        # median that calc_metrics computes. A single large outlier should move
+        # the mean but not the median / P50.
+        s = UnweightedSamples([{"a": v} for v in [10, 11, 12, 13, 14, 15, 16, 1000]])
+        m = calc_metrics(s)
+
+        # Middle of the sorted samples, unaffected by the 1000 outlier
+        self.assertAlmostEqual(m["a"]["median"], 14)
+        self.assertAlmostEqual(m["a"]["percentiles"]["50"], 14)
+        # The mean still reflects the outlier
+        self.assertAlmostEqual(m["a"]["mean"], 136.375)
+        # median and P50 should agree for a single key
+        self.assertEqual(m["a"]["median"], m["a"]["percentiles"]["50"])
+
     def test_toe_metrics_ground_truth(self):
         # Wrong type
         with self.assertRaises(TypeError):
