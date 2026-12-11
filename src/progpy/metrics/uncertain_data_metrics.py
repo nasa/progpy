@@ -67,8 +67,16 @@ def calc_metrics(
         # Set values specific to distribution
         for key in keys:
             result[key]["mean"] = data.mean[key]
-            result[key]["median"] = data.median[key]
-            result[key]["percentiles"]["50"] = data.median[key]
+            # For UnweightedSamples, `median` is the geometric median (the
+            # single sample minimizing the summed distance to the others), not
+            # the per-key statistical median. Overwriting here would make the
+            # reported median and 50th percentile follow that medoid rather than
+            # the middle of each key's distribution, so a single outlying sample
+            # could pull both toward the tail. Keep the values the per-key
+            # calculation above already derived from the sorted samples.
+            if not isinstance(data, UnweightedSamples):
+                result[key]["median"] = data.median[key]
+                result[key]["percentiles"]["50"] = data.median[key]
 
         return result
     elif isinstance(data, Iterable):
