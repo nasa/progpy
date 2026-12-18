@@ -37,6 +37,17 @@ class TestBattery(unittest.TestCase):
         batt = BatteryCircuit()
         result = batt.simulate_to(200, future_loading, {"t": 18.95, "v": 4.183})
 
+    def test_battery_circuit_load_response(self):
+        batt = BatteryCircuit()
+        x = batt.initialize()
+        idle = batt.dx(x, batt.InputContainer({"i": 0.0}))
+        loaded = batt.dx(x, batt.InputContainer({"i": 2.0}))
+
+        # At the same state, leakage cancels when comparing the two loads.
+        self.assertAlmostEqual(loaded["qb"] - idle["qb"], -2.0)
+        self.assertAlmostEqual(loaded["qcp"] - idle["qcp"], 2.0)
+        self.assertAlmostEqual(loaded["qcs"] - idle["qcs"], 2.0)
+
     def test_battery_electrochem(self):
         batt = BatteryElectroChem()
         result = batt.simulate_to(200, future_loading, {"t": 18.95, "v": 4.183})
