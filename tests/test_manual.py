@@ -85,12 +85,23 @@ class TestManual(unittest.TestCase):
         assert_array_equal(data[-1].iloc[0], array([0.04, 3.004, 3.647, 28.08937]))
         assert_array_equal(data[-1].iloc[-1], array([178.38, 3, 3.2, 32.53947]))
 
-    def test_nasa_cmapss_download(self):
-        (train, test, results) = nasa_cmapss.load_data(1)
+    def test_nasa_cmapss_trajectory_counts(self):
+        # Count distinct engines, since each trajectory has multiple cycles.
+        for dataset_id, (n_train, n_test) in enumerate(
+            [(100, 100), (260, 259), (100, 100), (249, 248)], start=1
+        ):
+            with self.subTest(dataset_id=dataset_id):
+                test, train, rul = nasa_cmapss.load_data(dataset_id)
+                self.assertEqual(train["unit"].nunique(), n_train)
+                self.assertEqual(test["unit"].nunique(), n_test)
+                self.assertEqual(len(rul), n_test)
 
-        # Testing train data
+    def test_nasa_cmapss_download(self):
+        (test, train, results) = nasa_cmapss.load_data(1)
+
+        # Testing truncated test trajectories
         assert_array_equal(
-            train.iloc[0],
+            test.iloc[0],
             array(
                 [
                     1.00000e00,
@@ -123,7 +134,7 @@ class TestManual(unittest.TestCase):
             ),
         )
         assert_array_equal(
-            train.iloc[-1],
+            test.iloc[-1],
             array(
                 [
                     1.00000e02,
@@ -156,7 +167,7 @@ class TestManual(unittest.TestCase):
             ),
         )
         assert_array_equal(
-            train.iloc[6548],
+            test.iloc[6548],
             array(
                 [
                     5.20000e01,
@@ -189,9 +200,9 @@ class TestManual(unittest.TestCase):
             ),
         )
 
-        # Testing test data
+        # Testing run-to-failure training trajectories
         assert_array_equal(
-            test.iloc[0],
+            train.iloc[0],
             array(
                 [
                     1.00000e00,
@@ -224,7 +235,7 @@ class TestManual(unittest.TestCase):
             ),
         )
         assert_array_equal(
-            test.iloc[-1],
+            train.iloc[-1],
             array(
                 [
                     1.00000e02,
@@ -257,7 +268,7 @@ class TestManual(unittest.TestCase):
             ),
         )
         assert_array_equal(
-            test.iloc[6548],
+            train.iloc[6548],
             array(
                 [
                     3.30000e01,

@@ -14,7 +14,7 @@ def load_data(dataset_id: int) -> tuple:
     """
     .. versionadded:: 1.3.0
 
-    Loads data for one CMAPSS trajectory from NASA's PCoE Dataset. See '6. Turbofan Engine Degredation Simulation Data Set' at
+    Loads one C-MAPSS subset from NASA's PCoE Dataset. See '6. Turbofan Engine Degradation Simulation Data Set' at
     https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository
 
     Data Set: 1
@@ -36,8 +36,8 @@ def load_data(dataset_id: int) -> tuple:
         | Fault Modes: TWO (HPC Degradation, Fan Degradation)
 
     Data Set: 4
-        | Train trajectories: 248
-        | Test trajectories: 249
+        | Train trajectories: 249
+        | Test trajectories: 248
         | Conditions: SIX
         | Fault Modes: TWO (HPC Degradation, Fan Degradation)
 
@@ -52,7 +52,9 @@ def load_data(dataset_id: int) -> tuple:
         ValueError: Data not in dataset (should be 1-4)
 
     Returns:
-        tuple[pd.DataFrame, pd.DataFrame, np.array]: Tuple of data: training data, testing data, time of end of life)
+        tuple[pd.DataFrame, pd.DataFrame, np.ndarray]: Test trajectories, training
+        trajectories, and remaining useful life in cycles at the final observed
+        cycle of each test unit, in ascending unit order.
 
         Each row of the training and testing data is a snapshot of data taken during a single operational cycle, each column is a different variable. The columns in the pandas dataframe correspond to:
             1)	unit number
