@@ -2,6 +2,7 @@
 
 from collections import abc
 from copy import deepcopy
+from math import isfinite
 from filterpy import kalman
 from numpy import diag, array, transpose, isnan
 from typing import Callable
@@ -63,6 +64,9 @@ class LazyUTPrediction(Prediction):
         return self.__data
 
 
+_DEFAULT_HORIZON = 1e99
+
+
 class UnscentedTransformPredictor(Predictor):
     """
     Class for performing model-based prediction using an unscented transform.
@@ -102,7 +106,7 @@ class UnscentedTransformPredictor(Predictor):
         "t0": 0,
         "dt": 0.5,
         "event_strategy": "all",
-        "horizon": 1e99,
+        "horizon": _DEFAULT_HORIZON,
         "save_pts": [],
         "save_freq": 1e99,
     }
@@ -232,10 +236,6 @@ class UnscentedTransformPredictor(Predictor):
             raise TypeError(
                 f"`events` must be a single event string or list of events. Was unsupported type {type(events)}."
             )
-        if len(events) == 0 and "horizon" not in params:
-            raise ValueError(
-                "If specifying no event (i.e., simulate to time), must specify horizon"
-            )
         if isinstance(events, str):
             # A single event
             events = [events]
@@ -245,8 +245,20 @@ class UnscentedTransformPredictor(Predictor):
             # Change to list because of the limits of jsonify
             events = list(events)
 
-        # Optimizations
+        predict_events = bool(events)
+        horizon = params["horizon"]
         dt = params["dt"]
+        if not predict_events:
+            if horizon is None or not isfinite(horizon) or horizon >= _DEFAULT_HORIZON:
+                raise ValueError(
+                    "A finite horizon is required when no events are selected"
+                )
+            if not isfinite(dt) or dt <= 0:
+                raise ValueError(
+                    "dt must be positive and finite when no events are selected"
+                )
+
+        # Optimizations
         model = self.model
         filt = self.filter
         sigma_points = self.sigma_points
@@ -292,14 +304,21 @@ class UnscentedTransformPredictor(Predictor):
         # Simulation
         self.__input = future_loading_eqn(t, state.mean)
         update_all()  # First State
-        while t < params["horizon"]:
-            # Iterate through time
-            t += dt
+        while t < horizon:
+            if predict_events:
+                step = dt
+                t += step
+            else:
+                next_time = min(t + dt, horizon)
+                if next_time <= t:
+                    raise ValueError("dt is too small to advance the prediction time")
+                step = next_time - t
+                t = next_time
             mean_state = StateContainer(
                 {key: x for (key, x) in zip(state_keys, filt.x)}
             )
             self.__input = future_loading_eqn(t, mean_state)
-            filt.predict(dt=dt)
+            filt.predict(dt=step)
 
             # Record States
             if t >= next_save:
@@ -308,6 +327,9 @@ class UnscentedTransformPredictor(Predictor):
             if t >= save_pts[save_pt_index]:
                 save_pt_index += 1
                 update_all()
+
+            if not predict_events:
+                continue
 
             # Check that any sigma point has hit event
             points = sigma_points.sigma_points(filt.x, filt.P)
@@ -332,10 +354,19 @@ class UnscentedTransformPredictor(Predictor):
                 # If all events have been reched for every sigma point
                 break
 
+        if not predict_events and times[-1] != t:
+            update_all()
+
         # Prepare Results
-        pts = array([[e for e in ToE[key]] for key in ToE.keys()])
-        pts = transpose(pts)
-        mean, cov = kalman.unscented_transform(pts, sigma_points.Wm, sigma_points.Wc)
+        if predict_events:
+            pts = array([[e for e in ToE[key]] for key in ToE.keys()])
+            pts = transpose(pts)
+            mean, cov = kalman.unscented_transform(
+                pts, sigma_points.Wm, sigma_points.Wc
+            )
+            time_of_event = MultivariateNormalDist(ToE.keys(), mean, cov)
+        else:
+            time_of_event = ScalarData({})
 
         # Transform final state into {event_name: MultivariateNormalDist}
         final_state = {}
@@ -373,7 +404,6 @@ class UnscentedTransformPredictor(Predictor):
             kalman.unscented_transform,
             model.event_state,
         )
-        time_of_event = MultivariateNormalDist(ToE.keys(), mean, cov)
         time_of_event.final_state = final_state
         return PredictionResults(
             times,
