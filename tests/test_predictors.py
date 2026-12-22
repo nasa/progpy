@@ -141,6 +141,34 @@ class TestPredictors(unittest.TestCase):
         with self.assertRaises(TypeError):
             results = pred.predict(samples, dt=0.01, save_freq=1, events=45)
 
+    def test_UTP_finite_horizon_without_events(self):
+        model = MockProgModel(process_noise=0, measurement_noise=0)
+        state = MultivariateNormalDist(
+            model.states, [1, 5, -3.2, 0], 0.01 * np.eye(len(model.states))
+        )
+        predictor = UnscentedTransformPredictor(model, dt=1.0)
+
+        def loading(t, x=None):
+            return model.InputContainer({"i1": 2.0, "i2": 0.0})
+
+        for save_freq, expected_times in (
+            (1.0, [0.0, 1.0, 2.0, 2.5]),
+            (1e99, [0.0, 2.5]),
+        ):
+            with self.subTest(save_freq=save_freq):
+                result = predictor.predict(
+                    state, loading, events=[], horizon=2.5, save_freq=save_freq
+                )
+                self.assertEqual(result.times, expected_times)
+                self.assertAlmostEqual(result.states.data[-1].mean["a"], 6.0)
+                self.assertEqual(result.time_of_event.mean, {})
+                self.assertEqual(result.time_of_event.final_state, {})
+
+        with self.assertRaisesRegex(ValueError, "finite horizon"):
+            predictor.predict(state, loading, events=[])
+        with self.assertRaisesRegex(ValueError, "positive and finite"):
+            predictor.predict(state, loading, events=[], horizon=2.5, dt=0.0)
+
     def test_UTP_ThrownObject_One_Event(self):
         # Test thrown object, similar to test_UKP_ThrownObject, but with only the 'falling' event
         m = ThrownObject()
