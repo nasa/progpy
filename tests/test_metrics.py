@@ -292,6 +292,67 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(p_success["b"], 0.5)
         self.assertAlmostEqual(p_success["c"], 0)
 
+    def check_no_sample_metrics(self, metrics, expected_keys):
+        # Same structure as metrics with samples, but everything is None
+        self.assertSetEqual(set(metrics), set(expected_keys))
+        self.assertSetEqual(
+            set(metrics["percentiles"]), set(expected_keys["percentiles"])
+        )
+        for percentile in metrics["percentiles"].values():
+            self.assertIsNone(percentile)
+        self.assertEqual(metrics["number of samples"], 0)
+        for key, value in metrics.items():
+            if key not in ("percentiles", "number of samples"):
+                self.assertIsNone(value, key)
+
+    def test_toe_metrics_all_none(self):
+        # e.g., an event that is never reached
+        reference = calc_metrics([1.0, 2.0])
+        reference_gt = calc_metrics([1.0, 2.0], ground_truth=1.5)
+
+        # List of values
+        with self.assertWarns(UserWarning):
+            metrics = calc_metrics([None, None])
+        self.check_no_sample_metrics(metrics, reference)
+
+        # Every value of every key is None
+        u_samples = UnweightedSamples([{"a": None, "b": None}] * 3)
+        with self.assertWarns(UserWarning):
+            metrics = u_samples.metrics()
+        self.assertSetEqual(set(metrics), {"a", "b"})
+        for key in ("a", "b"):
+            self.check_no_sample_metrics(metrics[key], reference)
+
+        # With ground truth
+        for ground_truth in (5.0, {"a": 5.0, "b": 4.5}):
+            with self.assertWarns(UserWarning):
+                metrics = u_samples.metrics(ground_truth=ground_truth)
+            for key in ("a", "b"):
+                self.check_no_sample_metrics(metrics[key], reference_gt)
+
+        # Samples themselves are None
+        with self.assertWarns(UserWarning):
+            metrics = UnweightedSamples([None, None]).metrics(keys=["a"])
+        self.check_no_sample_metrics(metrics["a"], reference)
+
+    def test_toe_metrics_one_key_all_none(self):
+        # One event is never reached, metrics for the other are not affected
+        u_samples = UnweightedSamples(
+            [{"a": None, "b": 1.0}, {"a": None, "b": 2.0}, {"a": None, "b": 6.0}]
+        )
+        expected = UnweightedSamples([{"b": 1.0}, {"b": 2.0}, {"b": 6.0}]).metrics()
+
+        with self.assertWarns(UserWarning):
+            metrics = u_samples.metrics()
+        self.check_no_sample_metrics(metrics["a"], expected["b"])
+        self.assertDictEqual(metrics["b"], expected["b"])
+
+        # Only requesting the key with samples
+        self.assertDictEqual(u_samples.metrics(keys="b"), expected)
+
+        # Input is not changed
+        self.assertDictEqual(u_samples[0], {"a": None, "b": 1.0})
+
     def test_toe_metrics_ground_truth(self):
         # Wrong type
         with self.assertRaises(TypeError):

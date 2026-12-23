@@ -12,6 +12,27 @@ from warnings import warn
 from ..uncertain_data import UncertainData, UnweightedSamples
 
 
+def _no_sample_metrics(ground_truth: float = None) -> dict:
+    """Metrics for the case where there are no non-None samples (e.g., an event that was never reached). Same structure as calc_metrics, but every value is None except number of samples, which is 0"""
+    metrics = {
+        "min": None,
+        "percentiles": {p: None for p in ("0.01", "0.1", "1", "10", "25", "50", "75")},
+        "median": None,
+        "mean": None,
+        "std": None,
+        "max": None,
+        "median absolute deviation": None,
+        "mean absolute deviation": None,
+        "number of samples": 0,
+    }
+    if ground_truth is not None:
+        metrics["mean absolute error"] = None
+        metrics["mean absolute percentage error"] = None
+        metrics["relative accuracy"] = None
+        metrics["ground truth percentile"] = None
+    return metrics
+
+
 def calc_metrics(
     data: UncertainData, ground_truth: Union[float, dict] = None, **kwargs
 ) -> dict:
@@ -25,7 +46,7 @@ def calc_metrics(
           * keys (list of strings, optional): Keys to calculate metrics for. Defaults to all keys.
 
     Returns:
-        dict: collection of metrics
+        dict: collection of metrics. If every sample is None (e.g., an event that was never reached), a warning is raised and every metric is None except number of samples, which is 0.
     """
     params = {
         "n_samples": 10000,  # Default is enough to get every percentile
@@ -55,7 +76,8 @@ def calc_metrics(
         # If unweighted_samples, calculate metrics for each key
         result = {
             key: calc_metrics(
-                samples.key(key),
+                # key() skips samples that are None. If that is all of them, there are no values
+                samples.key(key) or [None],
                 ground_truth
                 if not ground_truth
                 else ground_truth[key],  # If ground_truth is a dict, use key
@@ -63,6 +85,25 @@ def calc_metrics(
             )
             for key in keys
         }
+
+        if isinstance(data, UnweightedSamples):
+            # Mean and median are undefined for keys where every value is None.
+            # Remove those keys so the others can still be calculated.
+            empty_keys = {
+                key
+                for key in {*keys, *data.keys()}
+                if all(x is None for x in data.key(key))
+            }
+            if empty_keys:
+                keys = [key for key in keys if key not in empty_keys]
+                data = UnweightedSamples(
+                    [
+                        None
+                        if sample is None
+                        else {k: v for k, v in sample.items() if k not in empty_keys}
+                        for sample in data
+                    ]
+                )
 
         # Set values specific to distribution
         for key in keys:
@@ -94,7 +135,8 @@ def calc_metrics(
     # If we get here then Data is a list of numbers- calculate metrics for numbers
     data_abridged = array([d for d in data if d is not None])  # Must be array
     if len(data_abridged) == 0:
-        raise ValueError("All samples were none")
+        warn("All samples were None, resulting metrics are None.")
+        return _no_sample_metrics(ground_truth)
     if len(data_abridged) < len(data):
         warn(
             "Some samples were None, resulting metrics only consider non-None samples. Note: in some cases, this will bias the metrics."
