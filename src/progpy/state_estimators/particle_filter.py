@@ -1,8 +1,7 @@
 # Copyright © 2021 United States Government as represented by the Administrator of the National Aeronautics and Space Administration.  All Rights Reserved.
 
 from filterpy.monte_carlo import residual_resample
-from numpy import array, empty, exp, max, take, float64
-from scipy.stats import norm
+from numpy import array, empty, exp, isfinite, log, max, ones, pi, sum as np_sum, take, float64
 from warnings import warn
 
 from progpy.utils.containers import DictLikeMatrixWrapper
@@ -171,16 +170,15 @@ class ParticleFilter(state_estimator.StateEstimator):
                     zPredicted[key][i] = zPredicted_i[key]
             self.t = t
 
-        # Calculate pdf values
-        pdfs = array(
-            [
-                norm(zPredicted[key], noise_params[key]).logpdf(z[key])
-                for key in zPredicted.keys()
-            ]
-        )
-
-        # Calculate log weights
-        log_weights = pdfs.sum(0)
+        # Calculate log-likelihood values using closed-form Gaussian log-PDF
+        # (avoids allocating a scipy.stats.norm object per output key per step)
+        log_2pi = log(2.0 * pi)
+        log_weights = None
+        for key in zPredicted.keys():
+            sigma = noise_params[key]
+            residual = z[key] - zPredicted[key]
+            ll = -0.5 * (residual / sigma) ** 2 - log(sigma) - 0.5 * log_2pi
+            log_weights = ll if log_weights is None else log_weights + ll
 
         # Scale
         # We subtract the max log weights for numerical stability.
@@ -190,14 +188,22 @@ class ParticleFilter(state_estimator.StateEstimator):
         # We shift them up by the max log weight (essentially making the max log weight 0) to help avoid that problem.
         # When we normalize the weights by dividing by the sum of all the weights, that constant cancels out.
         max_log_weight = max(log_weights)
-        scaled_weights = log_weights - max_log_weight
-
-        # Convert to weights
-        unnorm_weights = exp(scaled_weights)
-
-        # Normalize
-        total_weight = sum(unnorm_weights)
-        self.weights = unnorm_weights / total_weight
+        if not isfinite(max_log_weight):
+            warn(
+                "All particle log-weights are non-finite; resetting to uniform weights."
+            )
+            self.weights = ones(num_particles, dtype=float64) / num_particles
+        else:
+            scaled_weights = log_weights - max_log_weight
+            unnorm_weights = exp(scaled_weights)
+            total_weight = np_sum(unnorm_weights)
+            if total_weight <= 0.0 or not isfinite(total_weight):
+                warn(
+                    "Particle weights underflowed to zero; resetting to uniform weights."
+                )
+                self.weights = ones(num_particles, dtype=float64) / num_particles
+            else:
+                self.weights = unnorm_weights / total_weight
 
         # Resample indices
         indexes = self.parameters["resample_fcn"](self.weights)

@@ -180,111 +180,112 @@ class MonteCarlo(Predictor):
             "horizon", float("inf")
         )  # Save the horizon to be used later
         for x in state:
-            if params["constant_noise"]:
-                # Calculate process noise
-                x_noise = self.model.apply_process_noise(x.copy(), 1)
-                x_noise = self.model.StateContainer(
-                    {key: x_noise[key] - x[key] for key in x.keys()}
-                )
-
-                self.model["process_noise"] = x_noise
-                self.model["process_noise_dist"] = "constant"
-
-            first_output = self.model.output(x)
-
-            time_of_event = {}
-            last_state = {}
-
-            params["t0"] = t0
-            params["x"] = x
-            params["horizon"] = HORIZON  # reset to initial horizon
-
-            if "save_freq" in params and not isinstance(params["save_freq"], tuple):
-                params["save_freq"] = (params["t0"], params["save_freq"])
-
-            if len(events) == 0:  # Predict to time
-                (times, inputs, states, outputs, event_states) = simulate_to_threshold(
-                    future_loading_eqn, first_output, events=[], **params
-                )
-            else:
-                events_remaining = events.copy()
-
-                times = []
-                inputs = SimResult(_copy=False)
-                states = SimResult(_copy=False)
-                outputs = LazySimResult(fcn=self.model.output, _copy=False)
-                event_states = LazySimResult(fcn=es_eqn, _copy=False)
-
-                # Non-vectorized prediction
-                while len(events_remaining) > 0:  # Still events to predict
-                    # Since horizon is relative to t0 (the simulation starting point),
-                    # we must subtract the difference in current t0 from the initial (i.e., prediction t0)
-                    # each subsequent simulation
-                    params["horizon"] = HORIZON - (params["t0"] - t0)
-                    (t, u, xi, z, es) = simulate_to_threshold(
-                        future_loading_eqn,
-                        first_output,
-                        events=events_remaining,
-                        **params,
+            try:
+                if params["constant_noise"]:
+                    # Calculate process noise
+                    x_noise = self.model.apply_process_noise(x.copy(), 1)
+                    x_noise = self.model.StateContainer(
+                        {key: x_noise[key] - x[key] for key in x.keys()}
                     )
 
-                    # Add results
-                    times.extend(t)
-                    inputs.extend(u)
-                    states.extend(xi)
-                    outputs.extend(z, _copy=False)
-                    event_states.extend(es, _copy=False)
+                    self.model["process_noise"] = x_noise
+                    self.model["process_noise_dist"] = "constant"
 
-                    # Get which event occurs
-                    t_met = tm_eqn(states[-1])
-                    t_met = {
-                        key: t_met[key] for key in events_remaining
-                    }  # Only look at remaining keys
+                first_output = self.model.output(x)
 
-                    try:
-                        event = list(t_met.keys())[list(t_met.values()).index(True)]
-                    except ValueError:
-                        # no event has occured - hit horizon
-                        for event in events_remaining:
-                            time_of_event[event] = None
-                            last_state[event] = None
-                        break
+                time_of_event = {}
+                last_state = {}
 
-                    # An event has occured
-                    time_of_event[event] = times[-1]
-                    if event_strategy == "all":
-                        events_remaining.remove(
-                            event
-                        )  # No longer an event to predict to
-                    elif event_strategy in ("first", "any"):
-                        events_remaining = []
-                    else:
-                        raise ValueError(
-                            f"Invalid value for `event_strategy`: {event_strategy}. Should be either 'all' or 'first'"
+                params["t0"] = t0
+                params["x"] = x
+                params["horizon"] = HORIZON  # reset to initial horizon
+
+                if "save_freq" in params and not isinstance(params["save_freq"], tuple):
+                    params["save_freq"] = (params["t0"], params["save_freq"])
+
+                if len(events) == 0:  # Predict to time
+                    (times, inputs, states, outputs, event_states) = simulate_to_threshold(
+                        future_loading_eqn, first_output, events=[], **params
+                    )
+                else:
+                    events_remaining = events.copy()
+
+                    times = []
+                    inputs = SimResult(_copy=False)
+                    states = SimResult(_copy=False)
+                    outputs = LazySimResult(fcn=self.model.output, _copy=False)
+                    event_states = LazySimResult(fcn=es_eqn, _copy=False)
+
+                    # Non-vectorized prediction
+                    while len(events_remaining) > 0:  # Still events to predict
+                        # Since horizon is relative to t0 (the simulation starting point),
+                        # we must subtract the difference in current t0 from the initial (i.e., prediction t0)
+                        # each subsequent simulation
+                        params["horizon"] = HORIZON - (params["t0"] - t0)
+                        (t, u, xi, z, es) = simulate_to_threshold(
+                            future_loading_eqn,
+                            first_output,
+                            events=events_remaining,
+                            **params,
                         )
 
-                    # Remove last state (event)
-                    params["t0"] = times.pop()
-                    inputs.pop()
-                    params["x"] = states.pop()
-                    last_state[event] = params["x"].copy()
-                    outputs.pop()
-                    event_states.pop()
+                        # Add results
+                        times.extend(t)
+                        inputs.extend(u)
+                        states.extend(xi)
+                        outputs.extend(z, _copy=False)
+                        event_states.extend(es, _copy=False)
 
-            # Add to "all" structures
-            if len(times) > len(times_all):  # Keep longest
-                times_all = times
-            inputs_all.append(inputs)
-            states_all.append(states)
-            outputs_all.append(outputs)
-            event_states_all.append(event_states)
-            time_of_event_all.append(time_of_event)
-            last_states.append(last_state)
+                        # Get which event occurs
+                        t_met = tm_eqn(states[-1])
+                        t_met = {
+                            key: t_met[key] for key in events_remaining
+                        }  # Only look at remaining keys
 
-            # Reset noise
-            if params["constant_noise"]:
-                self.model["process_noise"] = process_noise
-                self.model["process_noise_dist"] = process_noise_dist
+                        try:
+                            event = list(t_met.keys())[list(t_met.values()).index(True)]
+                        except ValueError:
+                            # no event has occured - hit horizon
+                            for event in events_remaining:
+                                time_of_event[event] = None
+                                last_state[event] = None
+                            break
+
+                        # An event has occured
+                        time_of_event[event] = times[-1]
+                        if event_strategy == "all":
+                            events_remaining.remove(
+                                event
+                            )  # No longer an event to predict to
+                        elif event_strategy in ("first", "any"):
+                            events_remaining = []
+                        else:
+                            raise ValueError(
+                                f"Invalid value for `event_strategy`: {event_strategy}. Should be either 'all' or 'first'"
+                            )
+
+                        # Remove last state (event)
+                        params["t0"] = times.pop()
+                        inputs.pop()
+                        params["x"] = states.pop()
+                        last_state[event] = params["x"].copy()
+                        outputs.pop()
+                        event_states.pop()
+
+                # Add to "all" structures
+                if len(times) > len(times_all):  # Keep longest
+                    times_all = times
+                inputs_all.append(inputs)
+                states_all.append(states)
+                outputs_all.append(outputs)
+                event_states_all.append(event_states)
+                time_of_event_all.append(time_of_event)
+                last_states.append(last_state)
+            finally:
+                # Reset noise even if simulation raises an exception
+                if params["constant_noise"]:
+                    self.model["process_noise"] = process_noise
+                    self.model["process_noise_dist"] = process_noise_dist
 
         inputs_all = UnweightedSamplesPrediction(times_all, inputs_all)
         states_all = UnweightedSamplesPrediction(times_all, states_all)
