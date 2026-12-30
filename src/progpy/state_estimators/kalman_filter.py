@@ -159,8 +159,8 @@ class KalmanFilter(state_estimator.StateEstimator):
             self.filter.predict(u=inputs, B=B, F=F)
             self.t += dt
 
-        # Create z array, ensuring order of model.outputs
-        outputs = np.array([z[key] for key in self.model.outputs])
+        # Create z array, ensuring order of model.outputs. And reshaping to (n,1), to match D.
+        outputs = np.array([z[key] for key in self.model.outputs]).reshape((-1, 1))
 
         # Subtract D from outputs
         # This is done because progpy expects the form:
