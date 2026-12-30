@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod, abstractproperty
 from copy import deepcopy
+from math import ceil
 
 from ..uncertain_data import UncertainData
 
@@ -108,6 +109,22 @@ class StateEstimator(ABC):
         -------
         state = filt.x
         """
+
+    def _get_steps(self, t: float, dt: float) -> tuple:
+        """
+        Split the time between the last estimate and t into equal steps, no larger than dt, that end at t
+
+        Args:
+            t (float): Time of the new estimate
+            dt (float): Maximum timestep
+
+        Returns:
+            tuple[int, float]: Number of steps, size of each step
+        """
+        time = t - self.t
+        # The tolerance prevents an extra step from floating point error or the default t0 (-1e-10)
+        n_steps = max(ceil(time / dt - 1e-6), 1)
+        return n_steps, time / n_steps
 
     def __getitem__(self, arg):
         return self.parameters[arg]

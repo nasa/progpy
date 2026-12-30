@@ -16,6 +16,7 @@ from progpy.models import (
     PneumaticValveBase,
     BatteryElectroChemEOD,
 )
+from progpy.models.test_models.linear_thrown_object import LinearThrownObject
 from progpy.state_estimators import ParticleFilter, KalmanFilter, UnscentedKalmanFilter
 from progpy.uncertain_data import ScalarData, MultivariateNormalDist, UnweightedSamples
 
@@ -677,6 +678,57 @@ class TestStateEstimators(unittest.TestCase):
         times = simulation_result.times
         for t, u, z in zip(times, inputs.data, outputs.data):
             kf.estimate(t, u, z)
+
+    def __test_estimate_time(self, filter, m):
+        # The state must be propagated to the time of the measurement, for any dt
+        u = m.InputContainer({})
+        x0 = MultivariateNormalDist(["x", "v"], np.array([1.83, 40]), np.eye(2) * 1e-3)
+
+        # Each case is dt, times of measurement
+        cases = [
+            (1, [1, 2, 3]),  # dt matches time between measurements
+            (1, [2.5, 2.9, 5]),  # Not a multiple of dt
+            (0.1, [1, 2, 3]),  # Multiple steps, with floating point error
+            (0.4, [1, 2, 3]),  # Multiple steps, not a multiple of dt
+            (10, [1, 2.5, 3]),  # dt larger than time between measurements
+        ]
+        for dt, times in cases:
+            with self.subTest(dt=dt, times=times):
+                # Large R, so measurements have almost no effect on the state
+                filt = filter(m, x0, dt=dt, Q=np.eye(2) * 1e-9, R=np.array([[1e9]]))
+                for t in times:
+                    filt.estimate(t, u, m.OutputContainer({"x": 0}))
+                    self.assertAlmostEqual(filt.t, t)
+                    self.assertAlmostEqual(filt.x.mean["v"], 40 - 9.81 * t, delta=1e-2)
+
+    def test_KF_estimate_time(self):
+        self.__test_estimate_time(
+            KalmanFilter, LinearThrownObject(process_noise=0, measurement_noise=0)
+        )
+
+    def test_UKF_estimate_time(self):
+        self.__test_estimate_time(
+            UnscentedKalmanFilter,
+            ThrownObject(process_noise=0, measurement_noise=0, cd=0),
+        )
+
+    def test_get_steps(self):
+        filt = UnscentedKalmanFilter(
+            self._m, MultivariateNormalDist(["x", "v"], np.array([1.83, 40]), np.eye(2))
+        )
+        # Each case is t, dt, expected number of steps. Initial time is the default (-1e-10)
+        for t, dt, expected in [
+            (1, 1, 1),
+            (1, 0.1, 10),
+            (2.5, 1, 3),
+            (1, 0.4, 3),
+            (1, 10, 1),
+            (1, float("inf"), 1),
+        ]:
+            with self.subTest(t=t, dt=dt):
+                n_steps, step = filt._get_steps(t, dt)
+                self.assertEqual(n_steps, expected)
+                self.assertAlmostEqual(n_steps * step, t)
 
     def test_PF_particle_ordering(self):
         """

@@ -134,8 +134,8 @@ class KalmanFilter(state_estimator.StateEstimator):
         assert t > self.t, "New time must be greater than previous"
         dt = kwargs.get("dt", self.parameters["dt"])
 
-        # Ensure dt is not larger than the maximum time step
-        dt = min(t - self.t, dt)
+        # Ensure dt is not larger than the maximum time step, and that the last step ends at t
+        n_steps, dt = self._get_steps(t, dt)
 
         # Create u array, ensuring order of model.inputs. And reshaping to (n,1), n can be 0.
         inputs = np.array([u[key] for key in self.model.inputs]).reshape((-1, 1))
@@ -155,9 +155,9 @@ class KalmanFilter(state_estimator.StateEstimator):
         F = np.multiply(self.filter.F, dt) + np.diag([1] * self.model.n_states)
 
         # Predict
-        while self.t < t:
+        for _ in range(n_steps):
             self.filter.predict(u=inputs, B=B, F=F)
-            self.t += dt
+        self.t = t
 
         # Create z array, ensuring order of model.outputs
         outputs = np.array([z[key] for key in self.model.outputs])
