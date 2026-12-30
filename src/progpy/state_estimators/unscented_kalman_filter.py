@@ -141,11 +141,11 @@ class UnscentedKalmanFilter(state_estimator.StateEstimator):
         """
         assert t > self.t, "New time must be greater than previous"
         dt = kwargs.get("dt", self.parameters["dt"])
-        dt = min(t - self.t, dt)
+        n_steps, dt = self._get_steps(t, dt)
         self.__input = u
-        while self.t < t:
+        for _ in range(n_steps):
             self.filter.predict(dt=dt)
-            self.t += dt
+        self.t = t
         self.filter.update(array(list(z.values())))
 
     @property
