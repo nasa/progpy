@@ -630,6 +630,28 @@ class TestStateEstimators(unittest.TestCase):
             # Missing states
             KalmanFilter(ThrownObject, {})
 
+    def test_KF_multiple_outputs(self):
+        class TwoOutputs(LinearModel):
+            inputs = []
+            states = ["x", "v"]
+            outputs = ["x", "x_plus_v"]
+            events = []
+            A = np.array([[0, 1], [0, 0]])
+            C = np.array([[1, 0], [1, 1]])
+            D = np.array([[0], [5]])
+            F = np.empty((0, 2))
+
+        m = TwoOutputs(process_noise=0, measurement_noise=0)
+        x0 = MultivariateNormalDist(["x", "v"], np.array([0, 0]), np.eye(2))
+        kf = KalmanFilter(m, x0, R=np.eye(2) * 1e-9)
+
+        # Actual state at each time (constant velocity). R is small, so estimate should match
+        for t, x, v in [(0.5, 10, 4), (1, 12, 4), (1.5, 14, 4)]:
+            kf.estimate(t, m.InputContainer({}), {"x": x, "x_plus_v": x + v + 5})
+            self.assertAlmostEqual(kf.x.mean["x"], x, places=4)
+            self.assertAlmostEqual(kf.x.mean["v"], v, places=4)
+            self.assertEqual(kf.filter.y.shape, (2, 1))
+
     def test_KF_descending(self):
         # Example introduced by @CuiiGen in https://github.com/nasa/progpy/issues/220
         class Descending(LinearModel):
