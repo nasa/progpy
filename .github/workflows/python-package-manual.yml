@@ -9,7 +9,7 @@ on:
 jobs:
   test_tutorials_part_2:
     timeout-minutes: 35
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
