@@ -12,7 +12,7 @@ on:
 jobs:
   test_base_models:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -30,7 +30,7 @@ jobs:
       run: python -m tests.test_base_models
   test_battery:
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -48,7 +48,7 @@ jobs:
       run: python -m tests.test_battery
   test_calc_error:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -66,7 +66,7 @@ jobs:
       run: python -m tests.test_calc_error
   test_centrifugal_pump:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -84,7 +84,7 @@ jobs:
       run: python -m tests.test_centrifugal_pump
   test_composite:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -102,7 +102,7 @@ jobs:
       run: python -m tests.test_composite
   test_data_model:
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -120,7 +120,7 @@ jobs:
       run: python -m tests.test_data_model
   test_datasets:
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -140,7 +140,7 @@ jobs:
       run: python -m tests.test_datasets
   test_dict_like_matrix_wrapper:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -158,7 +158,7 @@ jobs:
       run: python -m tests.test_dict_like_matrix_wrapper
   test_direct:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -176,7 +176,7 @@ jobs:
       run: python -m tests.test_direct
   test_ensemble:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -194,7 +194,7 @@ jobs:
       run: python -m tests.test_ensemble
   test_estimate_params:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -212,13 +212,13 @@ jobs:
       run: python -m tests.test_estimate_params
   test_examples:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - name: Placeholder
       run: echo "Placholder test in process of getting removed - job will pass."
   test_horizon:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -236,7 +236,7 @@ jobs:
       run: python -m tests.test_horizon
   test_linear_model:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -254,7 +254,7 @@ jobs:
       run: python -m tests.test_linear_model
   test_loading:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -272,7 +272,7 @@ jobs:
       run: python -m tests.test_loading
   test_moe:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -290,7 +290,7 @@ jobs:
       run: python -m tests.test_moe
   test_pneumatic_valve:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -308,7 +308,7 @@ jobs:
       run: python -m tests.test_pneumatic_valve
   test_powertrain:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -326,7 +326,7 @@ jobs:
       run: python -m tests.test_powertrain
   test_predictors:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -344,7 +344,7 @@ jobs:
       run: python -m tests.test_predictors
   test_serialization:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -362,7 +362,7 @@ jobs:
       run: python -m tests.test_serialization
   test_sim_result:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -380,7 +380,7 @@ jobs:
       run: python -m tests.test_sim_result
   test_state_estimators:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -398,7 +398,7 @@ jobs:
       run: python -m tests.test_state_estimators
   test_surrogates:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -416,7 +416,7 @@ jobs:
       run: python -m tests.test_surrogates
   test_tutorials:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -435,7 +435,7 @@ jobs:
       run: python -m tests.test_tutorials
   test_tutorials_part_3:
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -455,7 +455,7 @@ jobs:
       run: python -m tests.test_tutorials_part_3
   test_uav_model:
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -473,7 +473,7 @@ jobs:
       run: python -m tests.test_uav_model
   test_uncertain_data:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: Set up Python
@@ -491,7 +491,7 @@ jobs:
       run: python -m tests.test_uncertain_data
   copyright:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ['3.9']
